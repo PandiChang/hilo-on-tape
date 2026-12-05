@@ -1,0 +1,9 @@
+{
+  "name": "hilo_win",
+  "description": "1 when (choice=over and drawn>=8) or (choice=under and drawn<8)",
+  "nIn": 5,
+  "nOut": 1,
+  "gates": 5,
+  "netlist": "0x000000060000050000000600000700000005000007000000080000090000000a00000a",
+  "netlistBytes": 35
+}
