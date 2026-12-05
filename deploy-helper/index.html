@@ -25,6 +25,7 @@
   .tx { font-size: 12.5px; }
   a { color: #6ea8ff; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  input[type="text"] { background: #0d1117; border: 1px solid #33404e; border-radius: 8px; color: #e8ecf1; padding: 9px 12px; font-size: 12.5px; flex: 1; min-width: 260px; font-family: ui-monospace, Menlo, Consolas, monospace; }
 </style>
 </head>
 <body>
@@ -49,6 +50,17 @@
       <span class="kv" id="wallet-info">未连接</span>
     </div>
     <p class="kv" id="balance-info"></p>
+  </div>
+
+  <div class="card" id="card-reuse">
+    <h2>已有处理器？直接部署游戏合约（跳过第 1–6 步）</h2>
+    <p>如果处理器已经建好、三条电路已经流片（比如之前已经走完过第 1–6 步），<b>不要从第 1 步重走</b>——重走会再建一个空处理器、白花 0.1 BEM。把处理器地址粘到下面，点「载入并验电路」，这一页会只读核对链上状态，对上了就直接放行第 7 步。</p>
+    <p class="kv"><b>这个入口只部署游戏合约</b>：不会重复建处理器、不会铸元件、不会流片，<b>不花 BEM</b>；只有最后第 7 步部署游戏合约那一笔花一点 OKB 的 gas。</p>
+    <div class="row">
+      <input type="text" id="input-cpu" placeholder="粘贴处理器地址，如 0x2e69c64F7F19293F407798ceE34D4C47964A5722">
+      <button id="btn-load-cpu" class="ghost">载入并验电路</button>
+    </div>
+    <p class="kv" id="load-info"></p>
   </div>
 
   <div class="card locked" id="card-1">
@@ -97,7 +109,7 @@
 
   <div class="card locked" id="card-7">
     <h2>第 7 步 · 部署游戏合约 HiLoGame</h2>
-    <p class="kv">用本页内嵌的编译字节码部署 <code>HiLoGame</code>，构造参数就是第 2 步的处理地址。部署完把处理器地址和游戏地址记下来，填进 <code>frontend/app.js</code> 和 <code>docs/SUBMISSION.md</code>，再完整玩一局（领分 → 下注 → 结算）确认通了。如需重部署游戏合约，点此步即可，处理器地址不变。</p>
+    <p class="kv">用本页内嵌的编译字节码部署 <code>HiLoGame</code>，构造参数就是处理器地址（第 2 步新建的，或用上面入口载入的已有处理器）。部署完把处理器地址和游戏地址记下来，填进 <code>frontend/app.js</code> 和 <code>docs/SUBMISSION.md</code>，再完整玩一局（领分 → 下注 → 结算）确认通了。如需重部署游戏合约，点此步即可，处理器地址不变。</p>
     <div class="row"><button id="btn-deploy-game" disabled>部署 HiLoGame</button><span class="tx" id="tx-7"></span></div>
     <p class="kv" id="game-info"></p>
   </div>
@@ -214,6 +226,60 @@ $('btn-connect').onclick = async () => {
   window._bem = bem; window._bemDec = dec; window._factory = factory;
   unlock('card-1', 'btn-approve-factory');
   markDone('card-connect', 'btn-connect');
+};
+
+$('btn-load-cpu').onclick = async () => {
+  const info = $('load-info');
+  if (!provider) { info.innerHTML = '<span class="bad">先点第 0 步「连接钱包」，连上之后再载入。</span>'; return; }
+  const addr = $('input-cpu').value.trim();
+  if (!ethers.isAddress(addr)) { info.innerHTML = '<span class="bad">地址格式不对，检查一下有没有粘全（0x 开头、42 个字符）。</span>'; return; }
+  const btn = $('btn-load-cpu');
+  btn.disabled = true;
+  try {
+    const code = await provider.getCode(addr);
+    if (!code || code === '0x') {
+      info.innerHTML = '<span class="bad">这个地址上没有合约代码，不是处理器地址。</span>';
+      btn.disabled = false;
+      return;
+    }
+    const cpu = new ethers.Contract(addr, CPU_ABI, provider);
+    const gates = [];
+    for (let id = 1; id <= 3; id++) {
+      try {
+        const ci = await cpu.circuitInfo(id);
+        gates.push(Number(ci[3]));
+      } catch (e) {
+        gates.push(null);
+      }
+    }
+    transAddress = await cpu.transistorsContract();
+    cpuAddress = addr;
+    window._cpu = cpu;
+    const want = [5, 55, 7];
+    const names = ['hilo_win', 'stake_cap', 'lucky_seven'];
+    const parts = gates.map((g, i) => '电路 ' + (i + 1) + ' ' + names[i] + '：' + (g === null ? '读不到' : g + ' 门') + '（应为 ' + want[i] + ' 门）' + (g === want[i] ? ' <span class="ok">✓</span>' : ' <span class="bad">⚠ 不符</span>'));
+    const allOk = gates.every((g, i) => g === want[i]);
+    info.innerHTML = '已载入处理器 <code>' + addr + '</code><br>元件合约 <code>' + transAddress + '</code><br>' + parts.join('<br>') +
+      (allOk
+        ? '<br><span class="ok">三条电路都对上了。</span>第 1–6 步链上都已有，下面直接点第 7 步部署游戏合约就行。'
+        : '<br><span class="bad">注意：门数和预期不完全一致（只警告、不拦你）。</span>确认这就是你要用的处理器再往下走；不对就换个地址重新载入。');
+    for (let i = 1; i <= 6; i++) {
+      const card = $('card-' + i);
+      card.classList.remove('locked');
+      card.classList.add('done');
+      const note = document.createElement('p');
+      note.className = 'kv';
+      note.innerHTML = '<span class="ok">已完成（链上已有），跳过</span>';
+      card.appendChild(note);
+      card.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    }
+    markDone('card-reuse', 'btn-load-cpu');
+    unlock('card-7', 'btn-deploy-game');
+    $('card-7').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (e) {
+    info.innerHTML = '<span class="bad">载入失败：' + (e.shortMessage || e.message) + '</span>';
+    btn.disabled = false;
+  }
 };
 
 $('btn-approve-factory').onclick = async () => {
