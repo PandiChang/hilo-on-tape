@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HiLo on Tape — judged by circuits, not by us</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: ui-monospace, Menlo, Consolas, monospace; background:#0d1117; color:#e6edf3;
+         max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .sub { color:#8b949e; font-size: 13px; margin-bottom: 24px; }
+  .card { border:1px solid #30363d; border-radius:10px; padding:16px; margin-bottom:16px; background:#161b22; }
+  button { font: inherit; background:#1f6feb; color:#fff; border:0; border-radius:8px;
+           padding:8px 16px; cursor:pointer; }
+  button:disabled { background:#30363d; cursor:default; }
+  button.side { background:#21262d; border:1px solid #30363d; color:#e6edf3; }
+  button.side.picked { background:#1f6feb; }
+  input[type=number] { font: inherit; width: 110px; background:#0d1117; color:#e6edf3;
+                       border:1px solid #30363d; border-radius:8px; padding:7px 10px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .muted { color:#8b949e; font-size:13px; }
+  .draw { font-size:40px; text-align:center; padding:10px 0; }
+  a { color:#58a6ff; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  td, th { padding:6px 4px; border-bottom:1px solid #21262d; text-align:left; }
+  #status { min-height: 20px; color:#d29922; font-size:13px; }
+</style>
+</head>
+<body>
+  <h1>HiLo on Tape</h1>
+  <div class="sub">
+    Pick a side — 8 or higher, or under 8. The next block's hash draws the number,
+    and three TapeOut circuits on X Layer decide the rest: who won, whether
+    the stake was legal, and whether the draw hit the lucky 7.
+    This contract keeps score. It does not get a vote.
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button id="connect">Connect wallet</button>
+      <span id="account" class="muted">not connected</span>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span>Credits: <b id="credits">–</b></span>
+      <button id="claim" class="side" disabled>Claim 1,000 free credits</button>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button id="pickUnder" class="side picked">Under 8</button>
+      <button id="pickOver" class="side">Over / 8+</button>
+      <input id="stake" type="number" value="50" min="1" max="500">
+      <span class="muted">stake (table limit 500, enforced by circuit 2)</span>
+    </div>
+    <div class="draw" id="drawDisplay">?</div>
+    <div class="row">
+      <button id="placeBet" disabled>Place bet</button>
+      <span class="muted">The draw is block <span id="commitBlock">–</span>; settle any time after it lands, within 256 blocks.</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="muted" style="margin-bottom:8px">Your bets</div>
+    <table>
+      <thead><tr><th>#</th><th>Side</th><th>Stake</th><th>Draw</th><th>Result</th><th></th></tr></thead>
+      <tbody id="bets"><tr><td colspan="6" class="muted">none yet</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="muted">
+      Circuit inspector — ask the processor directly (read-only, no wallet
+      needed). These are the same three circuits that judge real bets:
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="muted">draw <input id="inspDraw" type="number" value="9" min="0" max="15"></label>
+      <label class="muted">stake <input id="inspStake" type="number" value="50" min="0"></label>
+      <button id="inspRun" class="side">Ask all three circuits</button>
+    </div>
+    <div id="inspOut" style="margin-top:8px"></div>
+    <div class="muted" id="processorLine" style="margin-top:10px"></div>
+    <div class="muted" id="gameLine" style="margin-top:4px"></div>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
