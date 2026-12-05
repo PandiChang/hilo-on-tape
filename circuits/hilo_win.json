@@ -1,0 +1,37 @@
+{
+  "name": "hilo_win",
+  "description": "1 when (choice=over and drawn>=8) or (choice=under and drawn<8)",
+  "inputs": [
+    "d0",
+    "d1",
+    "d2",
+    "d3",
+    "choice"
+  ],
+  "outputs": [
+    "g4"
+  ],
+  "gate": "NAND",
+  "gates": [
+    [
+      "choice",
+      "d3"
+    ],
+    [
+      "choice",
+      "g0"
+    ],
+    [
+      "d3",
+      "g0"
+    ],
+    [
+      "g1",
+      "g2"
+    ],
+    [
+      "g3",
+      "g3"
+    ]
+  ]
+}
